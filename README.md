@@ -3,9 +3,9 @@
 <!-- BADGES:START -->
 
 [![npm](https://img.shields.io/npm/v/homebridge-philips-airctrl/latest?label=latest)](https://www.npmjs.com/package/homebridge-philips-airctrl)
-[![GitHub release](https://img.shields.io/github/v/release/tinkerologie/homebridge-philips-airctrl.svg)](https://github.com/tinkerologie/homebridge-philips-airctrl/releases)
+[![GitHub release](https://img.shields.io/github/v/release/ruaan-deysel/homebridge-philips-airctrl.svg)](https://github.com/ruaan-deysel/homebridge-philips-airctrl/releases)
 [![npm](https://img.shields.io/npm/dt/homebridge-philips-airctrl)](https://www.npmjs.com/package/homebridge-philips-airctrl)
-[![License](https://img.shields.io/github/license/tinkerologie/homebridge-philips-airctrl)](./LICENSE)
+[![License](https://img.shields.io/github/license/ruaan-deysel/homebridge-philips-airctrl)](./LICENSE)
 <!-- BADGES:END -->
 
 HomeKit support for Philips air purifiers and supported fans over their local,
@@ -28,7 +28,7 @@ with the device model registry from
 ## Requirements
 
 - Homebridge 2.x
-- Node.js 22.12+ (22.x) or 24.x (Node versions outside 22.12+ and 24.x are unsupported)
+- Node.js 22.12+ (22.x), 24.x, or 26.x (Node versions outside 22.12+, 24.x, and 26.x are unsupported)
 - A supported Philips air purifier or fan on your local network that speaks the
   CoAP API (port 5683)
 

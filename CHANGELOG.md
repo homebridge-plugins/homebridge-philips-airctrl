@@ -12,6 +12,18 @@ this file has no `## [x.y.z]` section for the version being released.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-29
+
+### Fixed
+
+- Declare `required` as object-level arrays (`"required": ["name"]` and `"required": ["host"]`) in `config.schema.json` instead of boolean field properties, satisfying JSON Schema and Homebridge certification checks (`schema-required-list`).
+- Add Node.js 26 LTS (`^26.0.0`) to `engines.node` in `package.json` and the CI test matrix, satisfying Homebridge certification checks (`node-versions`).
+- Update `repository.url`, `bugs.url`, `homepage`, README badges, and repository docs to `ruaan-deysel/homebridge-philips-airctrl` so npm trusted publishing provenance and repository metadata match the repository's new location.
+
+### Removed
+
+- Remove Codecov configuration (`codecov.yml`), the `Coverage Gate` workflow, and CI coverage uploads while keeping local Vitest V8 coverage thresholds in CI.
+
 ## [1.0.1] - 2026-12-05
 
 ### Fixed
