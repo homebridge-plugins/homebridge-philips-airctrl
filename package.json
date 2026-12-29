@@ -1,7 +1,7 @@
 {
   "name": "homebridge-philips-airctrl",
   "displayName": "Philips Air Purifier",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "HomeKit support for Philips air purifiers over encrypted CoAP, with no Python dependency.",
   "author": "Ruaan Deysel",
   "license": "Apache-2.0",
@@ -9,15 +9,15 @@
   "main": "dist/index.js",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tinkerologie/homebridge-philips-airctrl.git"
+    "url": "git+https://github.com/ruaan-deysel/homebridge-philips-airctrl.git"
   },
   "bugs": {
-    "url": "https://github.com/tinkerologie/homebridge-philips-airctrl/issues"
+    "url": "https://github.com/ruaan-deysel/homebridge-philips-airctrl/issues"
   },
-  "homepage": "https://github.com/tinkerologie/homebridge-philips-airctrl#readme",
+  "homepage": "https://github.com/ruaan-deysel/homebridge-philips-airctrl#readme",
   "engines": {
     "homebridge": "^2.0.0",
-    "node": "^22.12.0 || ^24.0.0"
+    "node": "^22.12.0 || ^24.0.0 || ^26.0.0"
   },
   "keywords": [
     "homebridge-plugin",

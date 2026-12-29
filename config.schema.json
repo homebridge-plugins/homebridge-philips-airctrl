@@ -7,22 +7,22 @@
   "headerDisplay": "Philips air purifiers and supported fans over encrypted CoAP. Scan for devices below — no JSON editing required.",
   "schema": {
     "type": "object",
+    "required": ["name"],
     "properties": {
       "name": {
         "title": "Platform Name",
         "type": "string",
-        "default": "Philips Air Purifier",
-        "required": true
+        "default": "Philips Air Purifier"
       },
       "devices": {
         "type": "array",
         "items": {
           "type": "object",
+          "required": ["host"],
           "properties": {
             "host": {
               "title": "IP Address",
-              "type": "string",
-              "required": true
+              "type": "string"
             },
             "name": {
               "title": "Name",

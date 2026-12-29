@@ -67,7 +67,6 @@ All contributions—whether submitted by humans or AI agents—must adhere to th
 Before a pull request can be merged, it must satisfy all automated quality gates:
 
 - GitHub Copilot Code Review: Must pass with no blocking feedback.
-- Codecov Coverage Reports: Must pass with zero errors, zero warnings, and no coverage regressions below the repository target.
 - Branch Ruleset Checks: All required status checks defined in the default branch ruleset must pass.
 
 ---
@@ -76,7 +75,7 @@ Before a pull request can be merged, it must satisfy all automated quality gates
 
 ### Prerequisites and Setup
 
-- Node.js 22.13+ or 24 (ESLint requires 22.13+ for development; the plugin runtime supports 22.12+)
+- Node.js 22.13+, 24, or 26 (ESLint requires 22.13+ for development; the plugin runtime supports 22.12+)
 - npm (`npm ci`)
 
 ### Validation Commands

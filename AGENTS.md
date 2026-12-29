@@ -7,7 +7,7 @@
 | Key                | Value                                                                        |
 | ------------------ | ---------------------------------------------------------------------------- |
 | **Name**           | Homebridge Philips AirCtrl Plugin                                            |
-| **Repository**     | `github.com/tinkerologie/homebridge-philips-airctrl`                         |
+| **Repository**     | `github.com/ruaan-deysel/homebridge-philips-airctrl`                         |
 | **Default Branch** | `main`                                                                       |
 | **Description**    | Homebridge plugin exposing Philips connected air purifiers to Apple HomeKit. |
 
@@ -24,7 +24,7 @@ All AI coding assistants (Claude Code, Gemini, GitHub Copilot, Cursor, Roo, Devi
 7. Draft PR First: ALWAYS open pull requests as DRAFT (`gh pr create --draft`).
 8. CI Verification: Wait for CI workflows to run on the draft PR and verify that all status checks pass.
 9. Ready for Review: Only mark the PR as ready for review (`gh pr ready`) once all checks pass and all due diligence is verified.
-10. Review Clearance: Review and resolve all available review comments; Copilot Free PR review is not a required service. Ensure Codecov reports show zero errors, zero warnings, and no coverage drop.
+10. Review Clearance: Review and resolve all available review comments; Copilot Free PR review is not a required service.
 
 ## Executable Verification Commands
 
