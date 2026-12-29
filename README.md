@@ -5,6 +5,7 @@
 [![npm](https://img.shields.io/npm/v/homebridge-philips-airctrl/latest?label=latest)](https://www.npmjs.com/package/homebridge-philips-airctrl)
 [![GitHub release](https://img.shields.io/github/v/release/ruaan-deysel/homebridge-philips-airctrl.svg)](https://github.com/ruaan-deysel/homebridge-philips-airctrl/releases)
 [![npm](https://img.shields.io/npm/dt/homebridge-philips-airctrl)](https://www.npmjs.com/package/homebridge-philips-airctrl)
+[![certified-by-homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-philips-airctrl.json&style=flat)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
 [![License](https://img.shields.io/github/license/ruaan-deysel/homebridge-philips-airctrl)](./LICENSE)
 <!-- BADGES:END -->
 
