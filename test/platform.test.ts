@@ -713,10 +713,9 @@ describe('PhilipsAirPlatform', () => {
     }
   })
 
-  it('prunes unclaimed cached accessories once an offline new IP resolves as a new device or duplicate', async () => {
+  it('prunes an unclaimed cached accessory once an offline new IP resolves as a brand-new device', async () => {
     vi.useFakeTimers()
     try {
-      // Brand-new device case
       const mockApi = api()
       const platform = new PhilipsAirPlatform(log(), config(['192.0.2.20']), mockApi)
       const old = cached('Old', 'old-id', '192.0.2.9')
@@ -737,29 +736,73 @@ describe('PhilipsAirPlatform', () => {
       expect(mockApi.registered[0]?.UUID).toBe(uuid.generate('brand-new-id'))
       expect(mockApi.unregistered).toEqual([old])
       mockApi.events.get('shutdown')!()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
-      // Duplicate device-id case
-      fakeDevices.clear()
-      const dupApi = api()
-      const dupPlatform = new PhilipsAirPlatform(log(), config(['192.0.2.1', '192.0.2.20']), dupApi)
+  it('prunes an unclaimed cached accessory once an offline new IP resolves as a duplicate device id', async () => {
+    vi.useFakeTimers()
+    try {
+      const mockApi = api()
+      const platform = new PhilipsAirPlatform(log(), config(['192.0.2.1', '192.0.2.20']), mockApi)
       const primary = cached('Primary', 'stable-device-id', '192.0.2.1')
       const orphan = cached('Orphan', 'orphan-id', '192.0.2.9')
-      dupPlatform.configureAccessory(primary)
-      dupPlatform.configureAccessory(orphan)
+      platform.configureAccessory(primary)
+      platform.configureAccessory(orphan)
       fakeDevices.set('192.0.2.1', { status: gen3Status() })
       fakeDevices.set('192.0.2.20', { error: new Error('offline') })
 
-      dupApi.events.get('didFinishLaunching')!()
+      mockApi.events.get('didFinishLaunching')!()
       await vi.advanceTimersByTimeAsync(0)
-      expect(dupApi.updated).toEqual([primary])
-      expect(dupApi.unregistered).toEqual([])
+      expect(mockApi.updated).toEqual([primary])
+      expect(mockApi.unregistered).toEqual([])
 
       fakeDevices.set('192.0.2.20', { status: gen3Status() })
       await vi.advanceTimersByTimeAsync(5_000)
       await vi.advanceTimersByTimeAsync(0)
 
-      expect(dupApi.unregistered).toEqual([orphan])
-      dupApi.events.get('shutdown')!()
+      expect(mockApi.unregistered).toEqual([orphan])
+      mockApi.events.get('shutdown')!()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not unregister a displaced cached accessory during an IP shuffle while another new IP is still offline', async () => {
+    vi.useFakeTimers()
+    try {
+      const mockApi = api()
+      const platform = new PhilipsAirPlatform(log(), config(['192.0.2.1', '192.0.2.20']), mockApi)
+      const deviceA = cached('Living Room', 'id-a', '192.0.2.1')
+      const deviceB = cached('Bedroom', 'id-b', '192.0.2.2')
+      platform.configureAccessory(deviceA)
+      platform.configureAccessory(deviceB)
+
+      // After an IP shuffle, 192.0.2.1 now answers as Device B while Device A moved
+      // to 192.0.2.20 and is offline at startup.
+      fakeDevices.set('192.0.2.1', {
+        status: { ...gen3Status(), [Gen1Key.DEVICE_ID]: 'id-b' },
+      })
+      fakeDevices.set('192.0.2.20', { error: new Error('offline') })
+
+      mockApi.events.get('didFinishLaunching')!()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(mockApi.updated).toEqual([deviceB])
+      expect(mockApi.unregistered).toEqual([])
+
+      // Device A comes online at 192.0.2.20 and reclaims its preserved cached accessory.
+      fakeDevices.set('192.0.2.20', {
+        status: { ...gen3Status(), [Gen1Key.DEVICE_ID]: 'id-a' },
+      })
+      await vi.advanceTimersByTimeAsync(5_000)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(mockApi.updated).toEqual([deviceB, deviceA])
+      expect(mockApi.unregistered).toEqual([])
+
+      mockApi.events.get('shutdown')!()
     } finally {
       vi.useRealTimers()
     }

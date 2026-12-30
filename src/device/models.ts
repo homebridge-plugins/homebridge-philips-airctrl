@@ -304,6 +304,13 @@ const HU1509_SPEEDS: Record<string, ControlWrites> = {
   high: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_B]: 65 },
 }
 
+// --- CX3120 / CX5120 ventilation-only control ---
+const CX_HEATER_VENTILATION: ControlWrites = {
+  [Gen3Key.POWER]: 1,
+  [Gen3Key.MODE_A]: 1,
+  [Gen3Key.MODE_B]: -127,
+}
+
 // =============================================================================
 // Shared DeviceModelConfig instances for identical models
 // =============================================================================
@@ -799,9 +806,9 @@ export const DEVICE_MODELS: Record<string, DeviceModelConfig> = {
   CX3120: config({
     apiGeneration: ApiGeneration.Gen3,
     serviceType: 'fan',
-    powerOnControl: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 1, [Gen3Key.MODE_B]: -127 },
+    powerOnControl: CX_HEATER_VENTILATION,
     presetModes: {
-      ventilation: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 1, [Gen3Key.MODE_B]: -127 },
+      ventilation: CX_HEATER_VENTILATION,
     },
     speeds: {},
     unavailableSensors: [Gen3Key.FAN_SPEED, Gen3Key.GAS],
@@ -818,9 +825,9 @@ export const DEVICE_MODELS: Record<string, DeviceModelConfig> = {
   CX5120: config({
     apiGeneration: ApiGeneration.Gen3,
     serviceType: 'fan',
-    powerOnControl: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 1, [Gen3Key.MODE_B]: -127 },
+    powerOnControl: CX_HEATER_VENTILATION,
     presetModes: {
-      ventilation: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 1, [Gen3Key.MODE_B]: -127 },
+      ventilation: CX_HEATER_VENTILATION,
     },
     speeds: {},
     lights: [Gen3Key.DISPLAY_BACKLIGHT],
