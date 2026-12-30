@@ -44,16 +44,16 @@ If a device is not found (some networks block the subnet sweep), type its IP int
 
 ## What you get in HomeKit
 
-| Service            | Notes                                                        |
-| ------------------ | ------------------------------------------------------------ |
-| Air Purifier       | On/off, fan speed, and Auto/Manual                           |
-| Fan                | On/off, fan speed, and oscillation on supported fan models   |
-| Air Quality Sensor | Derived from PM2.5                                           |
-| Temperature Sensor | If the model reports it                                      |
-| Humidity Sensor    | If the model reports it                                      |
-| Filter Maintenance | Pre-filter and NanoProtect life, with change indication      |
-| Lightbulb          | Display light, on models with a writable light control       |
-| Switch             | Sleep mode, Natural Breeze, Auto+ AI, and Beep — each opt-in |
+| Service            | Notes                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Air Purifier       | On/off, fan speed, and Auto/Manual                                                                                      |
+| Fan                | On/off, fan speed, and oscillation on supported fan models (CX3120 and CX5120 fan heaters expose ventilation mode only) |
+| Air Quality Sensor | Derived from PM2.5                                                                                                      |
+| Temperature Sensor | If the model reports it                                                                                                 |
+| Humidity Sensor    | If the model reports it                                                                                                 |
+| Filter Maintenance | Pre-filter and NanoProtect life, with change indication                                                                 |
+| Lightbulb          | Display light, on models with a writable light control                                                                  |
+| Switch             | Sleep mode, Natural Breeze, Auto+ AI, and Beep — each opt-in                                                            |
 
 Optional services appear only when the configured model supports them.
 
@@ -79,6 +79,10 @@ real hardware:
   discarded. The writable display-light control is `D03135`.
 - Beep is a boolean stored as **0 / 100**, not 0 / 1.
 - Speed 5 is Turbo — it is not a separate mode.
+- **Fan heaters (`CX3120`, `CX5120`)** are exposed as fans in **ventilation mode
+  only**. Heating modes are intentionally not exposed so HomeKit fan controls cannot
+  accidentally start heating; turning the accessory on from HomeKit always selects
+  ventilation mode.
 
 Status subscriptions renew at the device’s advertised Max-Age, using the same encrypted session. Unchanged renewal snapshots keep the connection fresh without duplicate HomeKit updates.
 

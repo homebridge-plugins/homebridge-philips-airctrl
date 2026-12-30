@@ -87,9 +87,25 @@ describe('resolveModel', () => {
     expect(purifier.initialStatusNudge).toBeUndefined()
   })
 
-  it('keeps all non-CX3550 registry models on the existing default behavior', () => {
+  it('exposes CX3120 and CX5120 fan heaters in ventilation-only mode with no heating controls', () => {
+    const ventilation = { D03102: 1, D0310A: 1, D0310C: -127 }
+    for (const modelId of ['CX3120/01', 'CX5120/11']) {
+      const model = resolveModel(modelId)
+      expect(model.serviceType).toBe('fan')
+      expect(model.speeds).toEqual({})
+      expect(model.presetModes).toEqual({ ventilation })
+      expect(model.powerOnControl).toEqual(ventilation)
+      // Confirm no preset or speed writes heating mode (MODE_A === 3).
+      for (const control of [...Object.values(model.presetModes), ...Object.values(model.speeds)]) {
+        expect(control.D0310A).not.toBe(3)
+      }
+    }
+  })
+
+  it('keeps all non-fan registry models on the existing default behavior', () => {
+    const fanModels = new Set(['CX3120', 'CX3550', 'CX5120'])
     for (const [name, model] of Object.entries(DEVICE_MODELS)) {
-      if (name === 'CX3550') continue
+      if (fanModels.has(name)) continue
 
       expect(model.serviceType).toBe('purifier')
       expect(model.quietObserve).toBe(false)
@@ -99,6 +115,7 @@ describe('resolveModel', () => {
       expect(model.initialStatusNudge).toBeUndefined()
       expect(model.statusSilenceProbeMs).toBeUndefined()
       expect(model.oscillation).toBeUndefined()
+      expect(model.powerOnControl).toBeUndefined()
     }
   })
 

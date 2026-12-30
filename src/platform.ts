@@ -45,7 +45,7 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
   private readonly coordinators = new Set<DeviceCoordinator>()
   /** Accessory UUID -> owning device host, so a retrying device keeps its accessory. */
   private readonly claimed = new Map<string, string>()
-  /** Host -> characteristics {@link markOffline} poisoned, so {@link attach} can undo all of them. */
+  /** Accessory UUID -> characteristics {@link poisonAccessory} poisoned, so {@link attach} can undo all of them. */
   private readonly offlined = new Map<
     string,
     {
@@ -53,6 +53,9 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
       value: Nullable<CharacteristicValue>
     }[]
   >()
+  /** Configured hosts with no cached-host match yet; pruning waits until all of them resolve. */
+  private readonly pendingUnmatchedHosts = new Set<string>()
+  private discoveryComplete = false
   private shuttingDown = false
 
   constructor(
@@ -91,19 +94,40 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
       return
     }
 
+    const uniqueDevices: DeviceConfig[] = []
+    const seenHosts = new Set<string>()
+    for (const device of devices) {
+      if (seenHosts.has(device.host)) continue
+      seenHosts.add(device.host)
+      uniqueDevices.push(device)
+    }
+
     // Probing is sequential and each device costs up to ~16s, so a cached accessory for a
     // later device would sit with no onGet/onSet at all for tens of seconds — long enough
     // for the Home app to accept a write that never reaches the device. Poison them all up
     // front; attach() calls clearOffline() as soon as a device actually answers.
     // ponytail: sequential probe kept deliberately — the duplicate-UUID claim logic is
     // order-sensitive. Revisit with Promise.allSettled if startup latency matters.
-    for (const device of devices) this.markOffline(device)
+    for (const device of uniqueDevices) {
+      if (!this.claimCachedHost(device)) {
+        this.pendingUnmatchedHosts.add(device.host)
+      }
+    }
 
-    const seenHosts = new Set<string>()
-    for (const device of devices) {
+    // If any configured host has no cached-host match (e.g. the user entered a new IP
+    // address for an existing device), keep unclaimed cached accessories alive until
+    // every unmatched host answers and identifies itself. Poison them up front so they
+    // report "No Response" instead of serving stale values while waiting.
+    if (this.pendingUnmatchedHosts.size > 0) {
+      for (const accessory of this.cached) {
+        if (!this.claimed.has(accessory.UUID)) {
+          this.poisonAccessory(accessory)
+        }
+      }
+    }
+
+    for (const device of uniqueDevices) {
       if (this.shuttingDown) break
-      if (seenHosts.has(device.host)) continue
-      seenHosts.add(device.host)
       // A single bad device must never take the platform down.
       try {
         await this.setUpDevice(device)
@@ -112,7 +136,8 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
       }
     }
     if (this.shuttingDown) return
-    this.unregister(devicesToPrune(this.cached, new Set(this.claimed.keys())))
+    this.discoveryComplete = true
+    this.pruneIfReady()
   }
 
   private async setUpDevice(device: DeviceConfig): Promise<void> {
@@ -157,7 +182,7 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
       // CoAP NON carries no retransmission, so a first-contact failure is routine. Keep the
       // device and let the coordinator's backoff bring it back without a Homebridge restart.
       this.log.error(`Failed to reach device at ${device.host}: ${String(error)}; retrying`)
-      this.markOffline(device)
+      this.claimCachedHost(device)
       coordinator.once('status', () => this.attach(device, coordinator))
       coordinator.retryStart()
       return
@@ -173,6 +198,8 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
     }
     const status = coordinator.status
     if (!status) return
+    let existing: PlatformAccessory | undefined
+    let resolved = false
     try {
       const deviceId = firstString(status, [Gen1Key.DEVICE_ID, Gen3Key.SERIAL, 'device_id'])
       const modelId =
@@ -193,36 +220,46 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
             ` (accessory ${accessoryUuid}). Remove the duplicate entry from your config.`,
         )
         this.discard(coordinator)
-        return
-      }
-      const displayName =
-        device.name ||
-        firstString(status, [Gen3Key.NAME, Gen2Key.NAME, Gen1Key.NAME]) ||
-        modelId ||
-        device.host
-      const existing = this.cached.find((accessory) => accessory.UUID === accessoryUuid)
-      const accessory = existing ?? new this.api.platformAccessory(displayName, accessoryUuid)
-      accessory.displayName = displayName
-      accessory.context.device = device
-      // Undo markOffline() for every characteristic it touched, not just the ones
-      // PhilipsAirAccessory happens to re-register below. Deferred until after the
-      // claim check so a duplicate-id device never un-poisons a cached accessory it's
-      // about to abandon.
-      this.clearOffline(device.host)
-      new PhilipsAirAccessory(this, accessory, coordinator, model, device)
-
-      if (existing) {
-        this.api.updatePlatformAccessories([existing])
-        this.log.info(`Restored ${displayName} (${modelId || 'unknown model'}) at ${device.host}`)
+        resolved = true
       } else {
-        this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory])
-        this.log.info(`Added ${displayName} (${modelId || 'unknown model'}) at ${device.host}`)
+        const displayName =
+          device.name ||
+          firstString(status, [Gen3Key.NAME, Gen2Key.NAME, Gen1Key.NAME]) ||
+          modelId ||
+          device.host
+        existing = this.cached.find((accessory) => accessory.UUID === accessoryUuid)
+        const accessory = existing ?? new this.api.platformAccessory(displayName, accessoryUuid)
+        accessory.displayName = displayName
+        accessory.context.device = device
+        // Undo poisonAccessory() for every characteristic it touched, not just the ones
+        // PhilipsAirAccessory happens to re-register below. Deferred until after the
+        // claim check so a duplicate-id device never un-poisons a cached accessory it's
+        // about to abandon. Keyed by UUID so a device reconnecting from a new IP clears
+        // the offline handlers installed under its previous address.
+        this.clearOffline(accessoryUuid)
+        new PhilipsAirAccessory(this, accessory, coordinator, model, device)
+
+        if (existing) {
+          this.api.updatePlatformAccessories([existing])
+          this.log.info(`Restored ${displayName} (${modelId || 'unknown model'}) at ${device.host}`)
+        } else {
+          this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory])
+          this.log.info(`Added ${displayName} (${modelId || 'unknown model'}) at ${device.host}`)
+        }
+        this.dropStaleClaims(device.host, accessoryUuid)
+        resolved = true
       }
-      this.dropStaleClaims(device.host, accessoryUuid)
     } catch (error) {
       this.log.error(`Failed to set up device at ${device.host}: ${String(error)}`)
-      this.markOffline(device)
+      if (existing) this.poisonAccessory(existing)
+      else this.claimCachedHost(device)
       this.discard(coordinator)
+      // Fail closed: leave pendingUnmatchedHosts intact so an unexpected attach
+      // failure never triggers pruning of cached accessories.
+    }
+
+    if (resolved) {
+      this.resolveUnmatchedHost(device.host)
     }
   }
 
@@ -234,26 +271,55 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
     return true
   }
 
-  /** Drop a placeholder accessory reserved for this host before its real device id was known. */
+  /**
+   * Release a placeholder accessory reserved for this host before its real device id was known.
+   * Only unregisters it immediately when no unmatched hosts remain pending; otherwise leaves
+   * it cached and poisoned so a shuffled offline host can still reclaim it.
+   */
   private dropStaleClaims(host: string, keep: string): void {
     for (const [uuid, owner] of this.claimed) {
       if (owner !== host || uuid === keep) continue
       this.claimed.delete(uuid)
-      this.unregister(this.cached.filter((accessory) => accessory.UUID === uuid))
+      if (this.pendingUnmatchedHosts.size === 0) {
+        this.unregister(this.cached.filter((accessory) => accessory.UUID === uuid))
+      }
     }
   }
 
+  /** Mark a previously unmatched host resolved and prune unclaimed cache once none remain. */
+  private resolveUnmatchedHost(host: string): void {
+    if (!this.pendingUnmatchedHosts.delete(host)) return
+    if (!this.discoveryComplete || this.shuttingDown) return
+    try {
+      this.pruneIfReady()
+    } catch (error) {
+      this.log.error(`Failed to prune removed accessories: ${String(error)}`)
+    }
+  }
+
+  /** Prune unclaimed cached accessories once no unmatched configured hosts remain pending. */
+  private pruneIfReady(): void {
+    if (this.pendingUnmatchedHosts.size > 0) return
+    this.unregister(devicesToPrune(this.cached, new Set(this.claimed.keys())))
+  }
+
   /**
-   * A cached accessory with no handlers serves stale values and swallows writes. Surface it as
-   * "No Response" until the device answers and {@link attach} installs the real handlers.
+   * Claim and poison the cached accessory whose last-known host matches `device.host`,
+   * surfacing it as "No Response" until {@link attach} installs real handlers.
+   * Returns true if a cached accessory matched the configured host.
    */
-  private markOffline(device: DeviceConfig): void {
+  private claimCachedHost(device: DeviceConfig): boolean {
     const accessory = this.cached.find((entry) => entry.context.device?.host === device.host)
-    if (!accessory) return
+    if (!accessory) return false
     this.claim(accessory.UUID, device.host)
+    this.poisonAccessory(accessory)
+    return true
+  }
+
+  private poisonAccessory(accessory: PlatformAccessory): void {
     const failure = (): Error =>
       new this.api.hap.HapStatusError(this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE)
-    const poisoned = this.offlined.get(device.host) ?? []
+    const poisoned = this.offlined.get(accessory.UUID) ?? []
     for (const service of accessory.services) {
       if (service.UUID === this.Service.AccessoryInformation.UUID) continue
       for (const characteristic of service.characteristics) {
@@ -270,14 +336,14 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
         characteristic.updateValue(failure())
       }
     }
-    this.offlined.set(device.host, poisoned)
+    this.offlined.set(accessory.UUID, poisoned)
   }
 
-  /** Drop the throwing handlers {@link markOffline} installed and restore the pre-offline values. */
-  private clearOffline(host: string): void {
-    const poisoned = this.offlined.get(host)
+  /** Drop the throwing handlers {@link poisonAccessory} installed and restore the pre-offline values. */
+  private clearOffline(uuid: string): void {
+    const poisoned = this.offlined.get(uuid)
     if (!poisoned) return
-    this.offlined.delete(host)
+    this.offlined.delete(uuid)
     for (const { characteristic, value } of poisoned) {
       characteristic.removeOnGet()
       characteristic.removeOnSet()
@@ -293,6 +359,7 @@ export class PhilipsAirPlatform implements DynamicPlatformPlugin {
   private unregister(accessories: PlatformAccessory[]): void {
     if (accessories.length === 0) return
     for (const accessory of accessories) {
+      this.offlined.delete(accessory.UUID)
       const index = this.cached.indexOf(accessory)
       if (index !== -1) this.cached.splice(index, 1)
     }

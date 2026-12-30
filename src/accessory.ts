@@ -39,6 +39,7 @@ export interface PhilipsAirPlatformLike {
 export class PhilipsAirAccessory {
   private readonly deviceCharacteristics: HapCharacteristic[] = []
   private readonly purifier: HapService
+  private readonly hasRotationSpeed: boolean
   private readonly airQuality?: HapService
   private temperature?: HapService
   private humidity?: HapService
@@ -93,27 +94,35 @@ export class PhilipsAirAccessory {
     this.purifier.setPrimaryService()
 
     const active = this.purifier.getCharacteristic(C.Active)
-    const rotationSpeed = this.purifier.getCharacteristic(C.RotationSpeed)
-    rotationSpeed.setProps({ minStep: 100 / Math.max(1, Object.keys(model.speeds).length) })
 
     this.onGet(active, (device) => (this.powered(device) ? C.Active.ACTIVE : C.Active.INACTIVE))
     active.onSet((value) =>
-      this.write({
-        [this.power.key]: value === C.Active.ACTIVE ? this.power.on : this.power.off,
-      }),
+      this.write(
+        value === C.Active.ACTIVE
+          ? (this.model.powerOnControl ?? { [this.power.key]: this.power.on })
+          : { [this.power.key]: this.power.off },
+      ),
     )
-    this.onGet(rotationSpeed, (device) =>
-      this.powered(device)
-        ? rotationSpeedFromMode(this.speedMode(device), Object.keys(this.model.speeds).length)
-        : 0,
-    )
-    rotationSpeed.onSet((value) => {
-      if (Number(value) <= 0) return this.write({ [this.power.key]: this.power.off })
-      const mode = modeFromRotationSpeed(Number(value), Object.keys(this.model.speeds).length)
-      const control = mode === null ? undefined : Object.values(this.model.speeds)[mode - 1]
-      if (!control) throw this.communicationError()
-      return this.write(control)
-    })
+
+    this.hasRotationSpeed = model.serviceType === 'purifier' || Object.keys(model.speeds).length > 0
+    if (this.hasRotationSpeed) {
+      const rotationSpeed = this.purifier.getCharacteristic(C.RotationSpeed)
+      rotationSpeed.setProps({ minStep: 100 / Math.max(1, Object.keys(model.speeds).length) })
+      this.onGet(rotationSpeed, (device) =>
+        this.powered(device)
+          ? rotationSpeedFromMode(this.speedMode(device), Object.keys(this.model.speeds).length)
+          : 0,
+      )
+      rotationSpeed.onSet((value) => {
+        if (Number(value) <= 0) return this.write({ [this.power.key]: this.power.off })
+        const mode = modeFromRotationSpeed(Number(value), Object.keys(this.model.speeds).length)
+        const control = mode === null ? undefined : Object.values(this.model.speeds)[mode - 1]
+        if (!control) throw this.communicationError()
+        return this.write(control)
+      })
+    } else if (this.purifier.testCharacteristic(C.RotationSpeed)) {
+      this.purifier.removeCharacteristic(this.purifier.getCharacteristic(C.RotationSpeed))
+    }
 
     if (model.serviceType === 'purifier') {
       const currentState = this.purifier.getCharacteristic(C.CurrentAirPurifierState)
@@ -648,10 +657,12 @@ export class PhilipsAirAccessory {
           : C.TargetAirPurifierState.MANUAL,
       )
     }
-    this.update(
-      this.purifier.getCharacteristic(C.RotationSpeed),
-      powered ? rotationSpeedFromMode(mode, speedCount) : 0,
-    )
+    if (this.hasRotationSpeed) {
+      this.update(
+        this.purifier.getCharacteristic(C.RotationSpeed),
+        powered ? rotationSpeedFromMode(mode, speedCount) : 0,
+      )
+    }
     if (this.childLock && this.childLockKey)
       this.update(
         this.childLock,

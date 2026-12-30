@@ -31,6 +31,11 @@ export interface DeviceModelConfig {
   /** Model-specific control used to provoke an initial status when a fresh Observe remains quiet. */
   initialStatusNudge?: ControlWrites
   /**
+   * Optional full control payload written when turning Active on, instead of bare power-on.
+   * Used by fan heaters exposed in ventilation-only mode so power-on never resumes heating.
+   */
+  powerOnControl?: ControlWrites
+  /**
    * For devices where a quiet Observe is normal, verify reachability after this
    * much status silence instead of treating silence itself as a transport failure.
    */
@@ -297,6 +302,13 @@ const HU1509_SPEEDS: Record<string, ControlWrites> = {
   sleep: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_B]: 17 },
   medium: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_B]: 19 },
   high: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_B]: 65 },
+}
+
+// --- CX3120 / CX5120 ventilation-only control ---
+const CX_HEATER_VENTILATION: ControlWrites = {
+  [Gen3Key.POWER]: 1,
+  [Gen3Key.MODE_A]: 1,
+  [Gen3Key.MODE_B]: -127,
 }
 
 // =============================================================================
@@ -789,20 +801,16 @@ export const DEVICE_MODELS: Record<string, DeviceModelConfig> = {
   }),
 
   // --- CX3120 ---
+  // Fan heater exposed in ventilation-only mode so HomeKit controls cannot
+  // accidentally start heating. Heating presets/speeds (MODE_A: 3) are omitted.
   CX3120: config({
     apiGeneration: ApiGeneration.Gen3,
+    serviceType: 'fan',
+    powerOnControl: CX_HEATER_VENTILATION,
     presetModes: {
-      auto_plus: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 0 },
-      ventilation: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 1, [Gen3Key.MODE_B]: -127 },
-      low: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 66 },
-      medium: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 67 },
-      high: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 65 },
+      ventilation: CX_HEATER_VENTILATION,
     },
-    speeds: {
-      low: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 66 },
-      medium: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 67 },
-      high: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 65 },
-    },
+    speeds: {},
     unavailableSensors: [Gen3Key.FAN_SPEED, Gen3Key.GAS],
     selects: [`${Gen3Key.TIMER}#2`],
     numbers: [Gen3Key.TARGET_TEMP],
@@ -810,20 +818,18 @@ export const DEVICE_MODELS: Record<string, DeviceModelConfig> = {
   }),
 
   // --- CX5120 ---
+  // Fan heater exposed in ventilation-only mode so HomeKit controls cannot
+  // accidentally start heating. Heating presets/speeds (MODE_A: 3) are omitted.
   // `lights` is upstream registry data kept for provenance only: D03105 is a read-only
   // status mirror, so lightValues() returns no control and no Lightbulb is exposed.
   CX5120: config({
     apiGeneration: ApiGeneration.Gen3,
+    serviceType: 'fan',
+    powerOnControl: CX_HEATER_VENTILATION,
     presetModes: {
-      auto: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 0 },
-      ventilation: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 1, [Gen3Key.MODE_B]: -127 },
-      low: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 66 },
-      high: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 65 },
+      ventilation: CX_HEATER_VENTILATION,
     },
-    speeds: {
-      low: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 66 },
-      high: { [Gen3Key.POWER]: 1, [Gen3Key.MODE_A]: 3, [Gen3Key.MODE_B]: 65 },
-    },
+    speeds: {},
     lights: [Gen3Key.DISPLAY_BACKLIGHT],
     switches: [Gen3Key.BEEP],
     unavailableSensors: [Gen3Key.FAN_SPEED, Gen3Key.GAS],
