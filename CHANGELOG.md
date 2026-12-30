@@ -16,6 +16,11 @@ this file has no `## [x.y.z]` section for the version being released.
 
 - Rename package to `@homebridge-plugins/homebridge-philips-airctrl`
 
+### Fixed
+
+- Keep cached accessories (and their HomeKit rooms and automations) alive and marked `No Response` when a configured device's IP address changes and the device is offline at startup, pruning removed accessories only once all unmatched configured hosts have identified themselves (issue #117).
+- Expose `CX3120` and `CX5120` fan heaters as ventilation-only `Fanv2` accessories without heating presets or a speed slider, explicitly writing ventilation mode on power-on so HomeKit controls cannot accidentally trigger heating (issue #117).
+
 ## [1.0.2] - 2026-12-29
 
 ### Fixed

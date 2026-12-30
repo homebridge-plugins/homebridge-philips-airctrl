@@ -779,4 +779,67 @@ describe('PhilipsAirAccessory', () => {
 
     expect(accessory.getServiceById(Service.Switch, 'sleep')).toBeUndefined()
   })
+
+  it.each([
+    { modelId: 'CX3120/01', hasChildLock: true, hasBeep: false },
+    { modelId: 'CX5120/11', hasChildLock: false, hasBeep: true },
+  ])(
+    'exposes $modelId as a ventilation-only Fanv2 without RotationSpeed and forces ventilation on power-on',
+    async ({ modelId, hasChildLock, hasBeep }) => {
+      // Simulate upgrading an older cached accessory that previously exposed AirPurifier,
+      // AirQualitySensor, and a RotationSpeed characteristic.
+      const cached = new Accessory('Study Heater', uuid.generate(modelId))
+      cached.addService(Service.AirPurifier, 'Study Heater')
+      cached.addService(Service.AirQualitySensor, 'Study Heater Air Quality')
+      const legacyFan = cached.addService(Service.Fanv2, 'Study Heater')
+      legacyFan.getCharacteristic(Characteristic.RotationSpeed)
+
+      // Start with the heater physically switched on in heating mode (MODE_A: 3, MODE_B: 65).
+      const status: DeviceStatus = {
+        [Gen3Key.MODEL_ID]: modelId,
+        [Gen3Key.POWER]: 1,
+        [Gen3Key.MODE_A]: 3,
+        [Gen3Key.MODE_B]: 65,
+        [Gen3Key.TEMPERATURE]: 225,
+        [Gen3Key.CHILD_LOCK]: 0,
+        [Gen3Key.BEEP]: 100,
+      }
+      const { accessory, coordinator } = setup(deviceConfig, status, resolveModel(modelId), cached)
+
+      const fan = accessory.getService(Service.Fanv2)!
+      expect(fan).toBeDefined()
+      expect(fan.isPrimaryService).toBe(true)
+      expect(accessory.getService(Service.AirPurifier)).toBeUndefined()
+      expect(accessory.getService(Service.AirQualitySensor)).toBeUndefined()
+      expect(fan.testCharacteristic(Characteristic.RotationSpeed)).toBe(false)
+
+      // Active reflects actual power even if turned on physically into heat, and OFF stops it.
+      await expect(fan.getCharacteristic(Characteristic.Active).handleGetRequest()).resolves.toBe(
+        Characteristic.Active.ACTIVE,
+      )
+      await fan
+        .getCharacteristic(Characteristic.Active)
+        .handleSetRequest(Characteristic.Active.INACTIVE)
+      expect(coordinator.setControl).toHaveBeenLastCalledWith({ [Gen3Key.POWER]: 0 })
+
+      // Turning ON from HomeKit explicitly writes ventilation mode (never bare power-on or heat).
+      coordinator.publish({ [Gen3Key.POWER]: 0 })
+      await expect(fan.getCharacteristic(Characteristic.Active).handleGetRequest()).resolves.toBe(
+        Characteristic.Active.INACTIVE,
+      )
+      await fan
+        .getCharacteristic(Characteristic.Active)
+        .handleSetRequest(Characteristic.Active.ACTIVE)
+      expect(coordinator.setControl).toHaveBeenLastCalledWith({
+        [Gen3Key.POWER]: 1,
+        [Gen3Key.MODE_A]: 1,
+        [Gen3Key.MODE_B]: -127,
+      })
+
+      // Non-heating capabilities remain intact.
+      expect(accessory.getService(Service.TemperatureSensor)).toBeDefined()
+      expect(fan.testCharacteristic(Characteristic.LockPhysicalControls)).toBe(hasChildLock)
+      expect(Boolean(accessory.getServiceById(Service.Switch, 'beep'))).toBe(hasBeep)
+    },
+  )
 })
