@@ -12,6 +12,10 @@ this file has no `## [x.y.z]` section for the version being released.
 
 ## [Unreleased]
 
+### Changed
+
+- Rename package to `@homebridge-plugins/homebridge-philips-airctrl`
+
 ## [1.0.2] - 2026-12-29
 
 ### Fixed

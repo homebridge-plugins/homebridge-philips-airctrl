@@ -4,6 +4,6 @@ import { PLATFORM_NAME, PLUGIN_NAME } from '../src/settings.js'
 describe('scaffold', () => {
   it('exposes the platform and plugin names', () => {
     expect(PLATFORM_NAME).toBe('PhilipsAirPurifier')
-    expect(PLUGIN_NAME).toBe('homebridge-philips-airctrl')
+    expect(PLUGIN_NAME).toBe('@homebridge-plugins/homebridge-philips-airctrl')
   })
 })

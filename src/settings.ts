@@ -2,4 +2,4 @@
 export const PLATFORM_NAME = 'PhilipsAirPurifier'
 
 /** Must match the `name` field in package.json. */
-export const PLUGIN_NAME = 'homebridge-philips-airctrl'
+export const PLUGIN_NAME = '@homebridge-plugins/homebridge-philips-airctrl'

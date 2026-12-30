@@ -372,10 +372,14 @@ describe('custom UI package', () => {
     const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
 
     expect(pkg.repository?.url).toBe(
-      'git+https://github.com/ruaan-deysel/homebridge-philips-airctrl.git',
+      'git+https://github.com/homebridge-plugins/homebridge-philips-airctrl.git',
     )
-    expect(pkg.bugs?.url).toBe('https://github.com/ruaan-deysel/homebridge-philips-airctrl/issues')
-    expect(pkg.homepage).toBe('https://github.com/ruaan-deysel/homebridge-philips-airctrl#readme')
+    expect(pkg.bugs?.url).toBe(
+      'https://github.com/homebridge-plugins/homebridge-philips-airctrl/issues',
+    )
+    expect(pkg.homepage).toBe(
+      'https://github.com/homebridge-plugins/homebridge-philips-airctrl#readme',
+    )
     expect(pkg.engines?.homebridge).toBe('^2.0.0')
     expect(pkg.engines?.node).toContain('^22.12.0')
     expect(pkg.engines?.node).toContain('^24.0.0')
